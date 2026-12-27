@@ -922,7 +922,7 @@ public class GenCythonAstImpl {
                     Import imp = (Import) module;
                     NameTok moduleName = (NameTok) imp.names[0].name;
                     moduleName.ctx = NameTok.ImportModule;
-                    ImportFrom importFrom = new ImportFrom(moduleName, null, 0);
+                    ImportFrom importFrom = new ImportFrom(moduleName, null, 0, false);
                     setLine(importFrom, asObject);
 
                     JsonValue items = asObject.get("items");
@@ -1043,7 +1043,7 @@ public class GenCythonAstImpl {
                 }
                 NameTokType name = createNameTok(jsonValue.asObject(), NameTok.ImportName);
                 alias.add(new aliasType(name, foundNameList));
-                Import imp = new Import(alias.toArray(new aliasType[0]));
+                Import imp = new Import(alias.toArray(new aliasType[0]), false);
 
                 return imp;
             }
@@ -1151,7 +1151,7 @@ public class GenCythonAstImpl {
                 s = value.asString();
             }
 
-            Str str = new Str(s, type, unicode, raw, binary, fstring, null);
+            Str str = new Str(s, type, unicode, raw, binary, fstring, false, null);
             setLine(str, asObject);
             return str;
         }
@@ -1190,7 +1190,7 @@ public class GenCythonAstImpl {
                 }
             }
 
-            Str str = new Str(s, type, unicode, raw, binary, fstring,
+            Str str = new Str(s, type, unicode, raw, binary, fstring, false,
                     stmts.size() == 0 ? null : astFactory.createStmtArray(stmts.toArray()));
             setLine(str, asObject);
             return str;
@@ -1248,7 +1248,7 @@ public class GenCythonAstImpl {
                 s = value.asString();
             }
 
-            Str str = new Str(s, type, unicode, raw, binary, fstring, null);
+            Str str = new Str(s, type, unicode, raw, binary, fstring, false, null);
             setLine(str, asObject);
             return str;
         }
@@ -1266,7 +1266,7 @@ public class GenCythonAstImpl {
                 s = value.asString();
             }
 
-            Str str = new Str(s, type, unicode, raw, binary, fstring, null);
+            Str str = new Str(s, type, unicode, raw, binary, fstring, false, null);
             setLine(str, asObject);
             return str;
         }
@@ -1313,9 +1313,20 @@ public class GenCythonAstImpl {
                             JsonValue appendValue = asObject.get("append");
                             if (appendValue != null && appendValue.isObject()) {
                                 JsonObject appendAsObject = appendValue.asObject();
+                                // Cython < 3.3: key_expr / value_expr on DictComprehensionAppend.
+                                // Cython >= 3.3: nested dict_item { key, value }.
+                                JsonValue keyExpr = appendAsObject.get("key_expr");
+                                JsonValue valueExpr = appendAsObject.get("value_expr");
+                                JsonValue dictItem = appendAsObject.get("dict_item");
+                                if ((keyExpr == null || valueExpr == null) && dictItem != null
+                                        && dictItem.isObject()) {
+                                    JsonObject dictItemObj = dictItem.asObject();
+                                    keyExpr = dictItemObj.get("key");
+                                    valueExpr = dictItemObj.get("value");
+                                }
                                 node = new DictComp(
-                                        asExpr(createNode(appendAsObject.get("key_expr"))),
-                                        asExpr(createNode(appendAsObject.get("value_expr"))),
+                                        asExpr(createNode(keyExpr)),
+                                        asExpr(createNode(valueExpr)),
                                         new comprehensionType[] { generator });
                             } else {
                                 node = new DictComp(null, null, new comprehensionType[] { generator });
@@ -2602,7 +2613,12 @@ public class GenCythonAstImpl {
         }
 
         private IfExp createCondExpr(JsonObject asObject) {
-            exprType test = asExpr(createNode(asObject.get("test")));
+            // Cython < 3.3 uses "test"; Cython >= 3.3 renamed it to "condition".
+            JsonValue testValue = asObject.get("test");
+            if (testValue == null) {
+                testValue = asObject.get("condition");
+            }
+            exprType test = asExpr(createNode(testValue));
             exprType body = asExpr(createNode(asObject.get("true_val")));
             exprType orelse = asExpr(createNode(asObject.get("false_val")));
 
