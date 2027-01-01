@@ -4,7 +4,8 @@ on: [push, pull_request]
       
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04, which has no CPython 3.9 builds in actions/python-versions.
+    runs-on: ubuntu-24.04
 
     steps:
       - uses: actions/checkout@v2
@@ -31,12 +32,12 @@ jobs:
         run:  echo "version=$(mvn -q -v)" >> $GITHUB_OUTPUT
         shell: bash
           
-      - name: Set up Python 3.8
-        uses: actions/setup-python@v2
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v5
         with:
-          python-version: 3.8.12
+          python-version: 3.9.13
           
-      - name: Set up Python 3.8 deps
+      - name: Set up Python 3.9 deps
         run: |
             python3 -m pip install PyQt5 cython numpy django zope.interface
 

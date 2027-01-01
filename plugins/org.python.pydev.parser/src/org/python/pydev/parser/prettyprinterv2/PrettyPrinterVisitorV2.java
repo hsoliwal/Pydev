@@ -505,9 +505,17 @@ public final class PrettyPrinterVisitorV2 extends PrettyPrinterUtilsV2 {
         beforeNode(node);
         int id = doc.pushRecordChanges();
         doc.addRequire("{", node);
-        node.key.accept(this);
-        doc.addRequire(":", lastNode);
-        node.value.accept(this);
+        if (node.value == null) {
+            // PEP 798: {**expr for ...}
+            if (node.key != null) {
+                doc.addRequire("**", node.key);
+                node.key.accept(this);
+            }
+        } else {
+            node.key.accept(this);
+            doc.addRequire(":", lastNode);
+            node.value.accept(this);
+        }
         doc.addRequire(" for ", lastNode);
         for (comprehensionType c : node.generators) {
             c.accept(this);
@@ -1436,6 +1444,9 @@ public final class PrettyPrinterVisitorV2 extends PrettyPrinterUtilsV2 {
     public Object visitImport(Import node) throws Exception {
         int id = this.doc.pushRecordChanges();
         beforeNode(node);
+        if (node.is_lazy) {
+            this.doc.addRequire("lazy ", node);
+        }
         this.doc.addRequire("import ", node);
 
         for (int i = 0; i < node.names.length; i++) {
@@ -1448,7 +1459,7 @@ public final class PrettyPrinterVisitorV2 extends PrettyPrinterUtilsV2 {
 
         afterNode(node);
 
-        this.doc.replaceRecorded(this.doc.popRecordChanges(id), "import", "import ");
+        this.doc.replaceRecorded(this.doc.popRecordChanges(id), "lazy", "lazy ", "import", "import ");
         return null;
     }
 
@@ -1481,6 +1492,9 @@ public final class PrettyPrinterVisitorV2 extends PrettyPrinterUtilsV2 {
         SimpleNode bindFromTo = emptyModule ? node.module : node;
 
         beforeNode(node);
+        if (node.is_lazy) {
+            this.doc.addRequire("lazy ", bindFromTo);
+        }
         LinePartRequireMark mark = this.doc.addRequire("from ", bindFromTo);
 
         if (node.level > 0) {
@@ -1512,7 +1526,7 @@ public final class PrettyPrinterVisitorV2 extends PrettyPrinterUtilsV2 {
         afterNode(node);
 
         java.util.List<ILinePart> recordChanges = this.doc.popRecordChanges(id);
-        this.doc.replaceRecorded(recordChanges, "import", " import ", "from", "from ");
+        this.doc.replaceRecorded(recordChanges, "lazy", "lazy ", "import", " import ", "from", "from ");
 
         return null;
     }
